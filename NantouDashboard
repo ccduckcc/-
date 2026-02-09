@@ -1,0 +1,551 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  MapPin, 
+  Clock, 
+  AlertTriangle, 
+  Coffee, 
+  Camera, 
+  Navigation, 
+  Utensils, 
+  Moon, 
+  Sun,
+  Activity,
+  BarChart3,
+  Calendar,
+  Phone,
+  Sparkles,
+  MessageCircle,
+  X,
+  Send,
+  Loader2,
+  Map, 
+  CloudSun,
+  Droplets,
+  Wind,
+  Car,
+  Zap,
+  Lock,
+  ChevronRight,
+  CheckCircle2
+} from 'lucide-react';
+
+/**
+ * --- GitHub 部署說明 ---
+ * 1. 確保您的環境已安裝 Node.js
+ * 2. 建立專案: npm create vite@latest my-trip -- --template react
+ * 3. 安裝依賴: npm install lucide-react
+ * 4. 將此檔案內容替換掉 src/App.jsx
+ * 5. 執行: npm run dev
+ */
+
+// --- Gemini API 設定 ---
+// 提示：上傳到 GitHub 前，建議將 API Key 放入環境變數 (.env) 中，避免外洩
+const apiKey = ""; 
+const MODEL_NAME = "gemini-2.5-flash-preview-09-2025";
+
+// --- 行程數據資料 ---
+const tripData = {
+  day1: {
+    id: "day1",
+    date: "2/11 (三)",
+    title: "2/11 (三) Day 1: 山林跨越與神木",
+    route: "竹山(南) ➔ 國姓(北) ➔ 魚池(中)",
+    efficiency: "Medium",
+    fatigue: 80,
+    risk: "Medium",
+    weather: {
+      condition: "舒適多雲",
+      temp: "20°C",
+      rainChance: "10%",
+      icon: <CloudSun size={24} className="text-orange-400" />,
+      alert: "山區早晚溫差大，建議洋蔥式穿搭"
+    },
+    traffic: {
+      status: "Smooth",
+      summary: "平日車流順暢，主要瓶頸在國姓山區路段。",
+      hotspots: ["台14線 (國姓段)", "投133線 (山路)"],
+      delayEst: "+10 min"
+    },
+    events: [
+      { id: "d1-1", location: "南投紫南宮", time: "07:30", end: "10:30", title: "紫南宮", type: "culture", desc: "平日人潮較少，停車更方便。", icon: <MapPin size={16} /> },
+      { id: "d1-2", location: "福伯黃金甕缸雞", time: "11:30", end: "12:00", title: "午餐：甕缸雞", type: "food", desc: "紫南宮周邊，平日不需久候。", icon: <Utensils size={16} /> },
+      { 
+        id: "d1-3", 
+        location: "國姓糯米橋", 
+        time: "13:30", 
+        end: "14:15", 
+        title: "國姓糯米橋", 
+        type: "sightseeing", 
+        desc: "三級古蹟，造型優美。", 
+        icon: <Camera size={16} />,
+        trafficNote: "移動距離較長 (約50分)，部分山路蜿蜒請慢行。"
+      },
+      { id: "d1-4", location: "春秋山林", time: "15:00", end: "16:30", title: "春秋山林", type: "relax", desc: "清幽下午茶，享受山林氛圍。", icon: <Coffee size={16} /> },
+      { id: "d1-5", location: "麗鳳(品麗)鹽酥雞", time: "17:30", end: "18:30", title: "麗鳳(品麗)鹽酥雞", type: "food_danger", desc: "【平日提醒】雖是週三，仍建議中午預約以防萬一。", icon: <Phone size={16} /> },
+      { id: "d1-6", location: "日月潭水社碼頭", time: "19:00", end: "19:30", title: "民宿 Check-in", type: "rest", desc: "入住魚池/日月潭周邊。", icon: <Moon size={16} /> },
+    ]
+  },
+  day2: {
+    id: "day2",
+    date: "2/12 (四)",
+    title: "2/12 (四) Day 2: 日月潭深度遊",
+    route: "日月潭環湖 (定點輻射)",
+    efficiency: "High",
+    fatigue: 60,
+    risk: "Low",
+    weather: {
+      condition: "清晨微寒/晴",
+      temp: "16°C",
+      rainChance: "0%",
+      icon: <Sun size={24} className="text-yellow-500" />,
+      alert: "清晨氣溫較低，騎車請備手套或防風衣物"
+    },
+    traffic: {
+      status: "Smooth",
+      summary: "環湖公路車少，注意自行車與行人。",
+      hotspots: ["水社碼頭周邊 (停車)", "伊達邵義勇街"],
+      delayEst: "準點"
+    },
+    events: [
+      { id: "d2-1", location: "蔣公碼頭", time: "08:30", end: "09:00", title: "蔣公碼頭", type: "photo", desc: "平日清晨幾乎無人，獨享美景。", icon: <Camera size={16} /> },
+      { id: "d2-2", location: "日月潭水社碼頭", time: "09:30", end: "11:30", title: "自行車環湖", type: "sport", desc: "全球最美車道，向山段。", icon: <Activity size={16} /> },
+      { id: "d2-3", location: "日月潭二月咖啡", time: "12:30", end: "13:30", title: "午餐：二月咖啡", type: "food", desc: "義式料理，環境放鬆。", icon: <Utensils size={16} /> },
+      { id: "d2-4", location: "日月潭文武廟", time: "14:00", end: "15:00", title: "文武廟 & 年梯", type: "culture", desc: "366階年梯步道，找自己生日。", icon: <MapPin size={16} /> },
+      { id: "d2-5", location: "天首閣紅茶茶酒試驗所", time: "15:30", end: "17:00", title: "天首閣紅茶茶酒", type: "relax", desc: "試驗所風格，品茶品酒。", icon: <Coffee size={16} /> },
+      { id: "d2-6", location: "伊達邵老街", time: "17:30", end: "19:30", title: "伊達邵老街", type: "food", desc: "平日部分攤販可能提早休息，建議18:30前抵達。", icon: <Utensils size={16} /> },
+    ]
+  },
+  day3: {
+    id: "day3",
+    date: "2/13 (五)",
+    title: "2/13 (五) Day 3: 埔里美食賦歸",
+    route: "魚池 ➔ 埔里 ➔ 國道六號 (直線北上)",
+    efficiency: "High",
+    fatigue: 40,
+    risk: "Medium",
+    weather: {
+      condition: "溫暖晴朗",
+      temp: "24°C",
+      rainChance: "20%",
+      icon: <CloudSun size={24} className="text-orange-400" />,
+      alert: "週五下午國道車流增加，建議準時出發"
+    },
+    traffic: {
+      status: "Busy",
+      summary: "週五下午國道六號西向易塞車，建議避開 17:00 後。",
+      hotspots: ["國道六號 (愛蘭-霧峰)", "埔里市區 (中山路)"],
+      delayEst: "+30 min"
+    },
+    events: [
+      { id: "d3-1", location: "日月町複合式商場", time: "10:00", end: "12:00", title: "日月町商場", type: "shopping", desc: "純白建築，蔦屋書店。", icon: <MapPin size={16} /> },
+      { id: "d3-2", location: "菊肉圓", time: "12:30", end: "13:30", title: "午餐：菊肉圓", type: "food_danger", desc: "週五中午仍需排隊，請留意時間。", icon: <Utensils size={16} /> },
+      { id: "d3-3", location: "Feeling18 LAB 烘焙研究所", time: "14:00", end: "15:30", title: "Feeling18 LAB", type: "food", desc: "烘焙研究所，蝴蝶酥、生吐司。", icon: <Coffee size={16} /> },
+      { 
+        id: "d3-4", 
+        location: "", 
+        time: "16:00", 
+        end: "16:30", 
+        title: "賦歸", 
+        type: "transport", 
+        desc: "直上國道六號，避開週五下班潮。", 
+        icon: <Navigation size={16} />,
+        trafficNote: "預測路況：16:00 後車流量大增，請準時上國道。" 
+      },
+    ]
+  }
+};
+
+// --- API Helpers ---
+const callGemini = async (prompt) => {
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }]
+        })
+      }
+    );
+    
+    if (!response.ok) throw new Error('API Error');
+    const data = await response.json();
+    return data.candidates?.[0]?.content?.parts?.[0]?.text || "抱歉，導遊這裏訊號不太好。";
+  } catch (error) {
+    console.error("Gemini API Error:", error);
+    return "連線錯誤，請稍後再試。";
+  }
+};
+
+// --- UI 組件 ---
+
+const LoginScreen = ({ onLogin }) => {
+  const [pass, setPass] = useState('');
+  const [error, setError] = useState(false);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (pass === '0427') {
+      onLogin();
+    } else {
+      setError(true);
+      setTimeout(() => setError(false), 2000);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 font-sans">
+      <div className="w-full max-w-md bg-white p-8 rounded-[2rem] shadow-xl border border-blue-50 relative overflow-hidden">
+        <div className="absolute -top-10 -right-10 w-32 h-32 bg-blue-50 rounded-full"></div>
+        <div className="relative z-10">
+          <div className="flex flex-col items-center mb-8">
+            <div className="w-16 h-16 bg-blue-600 rounded-2xl flex items-center justify-center shadow-lg mb-4">
+              <Lock className="text-white" size={32} />
+            </div>
+            <h1 className="text-2xl font-bold text-slate-800">南投旅遊指揮中心</h1>
+            <p className="text-slate-500 text-sm mt-1">請輸入存取密碼</p>
+          </div>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <input 
+              type="password" 
+              value={pass}
+              onChange={(e) => setPass(e.target.value)}
+              placeholder="••••"
+              className={`w-full bg-slate-100 border-2 ${error ? 'border-red-400' : 'border-slate-100'} rounded-2xl px-5 py-4 text-center text-2xl tracking-widest focus:outline-none focus:border-blue-500 transition-all font-mono`}
+              autoFocus
+            />
+            <button 
+              type="submit"
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-2xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2"
+            >
+              登入系統 <ChevronRight size={18} />
+            </button>
+          </form>
+          {error && (
+            <p className="text-red-500 text-center text-sm mt-4 font-medium animate-bounce">
+              ❌ 密碼錯誤，請重試
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const StatCard = ({ title, value, subtext, color = "blue" }) => (
+  <div className={`bg-white p-4 rounded-xl shadow-sm border-l-4 border-${color}-500 flex flex-col`}>
+    <span className="text-gray-500 text-xs font-medium uppercase tracking-wider">{title}</span>
+    <span className="text-2xl font-bold text-gray-800 mt-1">{value}</span>
+    {subtext && <span className={`text-xs mt-1 text-${color}-600 font-medium`}>{subtext}</span>}
+  </div>
+);
+
+const TimelineItem = ({ event, isLast }) => {
+  const [tip, setTip] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  const fetchTip = async () => {
+    if (tip) return;
+    setLoading(true);
+    const prompt = `針對南投景點「${event.title}」，請提供一個簡短的、導遊才知道的拍照點或攻略。繁體中文，50字內。`;
+    const result = await callGemini(prompt);
+    setTip(result);
+    setLoading(false);
+  };
+
+  const getTypeColor = (type) => {
+    switch (type) {
+      case 'food': return 'bg-orange-100 text-orange-600 border-orange-200';
+      case 'food_danger': return 'bg-red-100 text-red-600 border-red-300 ring-2 ring-red-100';
+      case 'photo': return 'bg-purple-100 text-purple-600 border-purple-200';
+      case 'sport': return 'bg-green-100 text-green-600 border-green-200';
+      case 'culture': return 'bg-amber-100 text-amber-600 border-amber-200';
+      default: return 'bg-gray-100 text-gray-600 border-gray-200';
+    }
+  };
+
+  return (
+    <div className="flex relative pb-8 last:pb-0 group">
+      {!isLast && <div className="absolute top-8 left-4 w-0.5 h-full bg-gray-200 -z-10"></div>}
+      <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 border-2 bg-white z-10 ${getTypeColor(event.type).replace('bg-', 'border-').split(' ')[2]}`}>
+        {event.icon}
+      </div>
+      <div className="ml-4 flex-1">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between">
+          <h4 className="font-bold text-gray-800 text-lg flex items-center gap-2">
+            {event.title}
+          </h4>
+          <span className="text-sm font-mono text-gray-500 bg-gray-100 px-2 py-0.5 rounded flex items-center gap-1 w-fit mt-1 sm:mt-0">
+            <Clock size={12} /> {event.time} - {event.end}
+          </span>
+        </div>
+        <p className="text-gray-600 text-sm mt-1">{event.desc}</p>
+        {event.trafficNote && (
+          <div className="mt-2 text-xs bg-slate-100 text-slate-600 p-2 rounded border border-slate-200 flex items-start gap-2">
+            <Car size={14} className="mt-0.5 shrink-0 text-slate-500" />
+            <span>{event.trafficNote}</span>
+          </div>
+        )}
+        <div className="mt-2 flex flex-wrap gap-2">
+           {!tip && !loading && (
+             <button onClick={fetchTip} className="text-xs bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 px-3 py-1.5 rounded-full flex items-center gap-1.5 transition-colors font-bold">
+               <Sparkles size={12} /> AI 攻略
+             </button>
+           )}
+           {event.location && (
+             <a href={`https://maps.google.com/maps?daddr=${encodeURIComponent(event.location)}`} target="_blank" rel="noopener noreferrer" className="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-3 py-1.5 rounded-full flex items-center gap-1.5 no-underline">
+               <MapPin size={12} /> Google 導航
+             </a>
+           )}
+           {loading && <span className="text-xs text-purple-500 flex items-center gap-1 px-2 py-1.5"><Loader2 size={12} className="animate-spin" /> 思考中...</span>}
+        </div>
+        {tip && (
+          <div className="mt-3 text-xs bg-gradient-to-r from-purple-50 to-blue-50 text-slate-700 p-3 rounded-lg border border-purple-100 shadow-sm relative">
+             <span className="font-bold text-purple-700 block mb-1">💡 導遊祕技：</span>
+             {tip}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const AIChatGuide = ({ currentTripData }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [messages, setMessages] = useState([
+    { role: 'ai', text: '你好！我是您的南投 AI 導遊。關於 2/11-2/13 的行程，有什麼想問的嗎？' }
+  ]);
+  const [input, setInput] = useState('');
+  const [isTyping, setIsTyping] = useState(false);
+  const messagesEndRef = useRef(null);
+
+  const handleSend = async () => {
+    if (!input.trim()) return;
+    setMessages(prev => [...prev, { role: 'user', text: input }]);
+    setInput('');
+    setIsTyping(true);
+    const aiResponseText = await callGemini(`你是專業導遊。行程：${JSON.stringify(currentTripData)}。請用繁體中文回答：${input}`);
+    setMessages(prev => [...prev, { role: 'ai', text: aiResponseText }]);
+    setIsTyping(false);
+  };
+
+  return (
+    <>
+      <button 
+        onClick={() => setIsOpen(!isOpen)}
+        className="fixed bottom-6 right-6 bg-gradient-to-r from-blue-600 to-purple-600 text-white p-4 rounded-full shadow-lg z-50 transition-transform active:scale-95"
+      >
+        {isOpen ? <X size={24} /> : <MessageCircle size={24} />}
+      </button>
+      {isOpen && (
+        <div className="fixed bottom-24 right-6 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-blue-100 z-50 flex flex-col overflow-hidden animate-in slide-in-from-bottom-5 h-[500px]">
+          <div className="bg-gradient-to-r from-blue-600 to-purple-600 p-4 text-white flex items-center gap-2">
+            <Sparkles size={18} className="text-yellow-300" />
+            <h3 className="font-bold">AI 隨身導遊</h3>
+          </div>
+          <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50">
+            {messages.map((msg, idx) => (
+              <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                <div className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm shadow-sm ${msg.role === 'user' ? 'bg-blue-600 text-white' : 'bg-white text-gray-800 border border-gray-100'}`}>
+                  {msg.text}
+                </div>
+              </div>
+            ))}
+            <div ref={messagesEndRef} />
+          </div>
+          <div className="p-3 bg-white border-t border-gray-100 flex gap-2">
+            <input value={input} onChange={(e)=>setInput(e.target.value)} onKeyPress={(e)=>e.key==='Enter'&&handleSend()} type="text" placeholder="問問導遊..." className="flex-1 bg-gray-100 rounded-full px-4 py-2 text-sm focus:outline-none" />
+            <button onClick={handleSend} className="bg-blue-600 text-white p-2 rounded-full transition-colors hover:bg-blue-700 disabled:opacity-50" disabled={isTyping}>
+              {isTyping ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
+
+const WeatherForecastWidget = ({ activeTab, setActiveTab }) => {
+  return (
+    <div className="bg-white p-6 rounded-2xl shadow-sm border border-blue-100">
+      <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+        <CloudSun size={20} className="text-sky-500" /> 三天天氣預報
+      </h3>
+      <div className="space-y-3">
+        {['day1', 'day2', 'day3'].map((key) => {
+          const day = tripData[key];
+          const isActive = activeTab === key;
+          return (
+            <button 
+              key={key}
+              onClick={() => setActiveTab(key)}
+              className={`w-full text-left p-3 rounded-xl border transition-all flex items-center justify-between ${
+                isActive 
+                  ? 'bg-sky-50 border-sky-200 shadow-sm ring-1 ring-sky-100' 
+                  : 'bg-white border-slate-50 hover:border-sky-100 hover:bg-slate-50'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <div className={`p-1.5 rounded-lg ${isActive ? 'bg-white' : 'bg-slate-50'}`}>
+                  {day.weather.icon}
+                </div>
+                <div>
+                  <div className={`text-[10px] font-bold uppercase tracking-wider ${isActive ? 'text-sky-600' : 'text-slate-400'}`}>
+                    {day.date}
+                  </div>
+                  <div className="text-sm font-bold text-slate-700">
+                    {day.weather.condition}
+                  </div>
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-sm font-bold text-slate-800">{day.weather.temp}</div>
+                <div className="text-[10px] text-blue-500 font-bold flex items-center justify-end gap-0.5">
+                  <Droplets size={10} /> {day.weather.rainChance}
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-4 p-3 bg-yellow-50 text-yellow-700 rounded-xl border border-yellow-100 text-[11px] leading-relaxed flex items-start gap-2">
+        <Wind size={14} className="mt-0.5 shrink-0" />
+        <div>
+          <span className="font-bold">{tripData[activeTab].date} 提醒：</span>
+          {tripData[activeTab].weather.alert}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// --- 主應用程式 ---
+
+export default function App() {
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [activeTab, setActiveTab] = useState('day1');
+  
+  if (!isLoggedIn) {
+    return <LoginScreen onLogin={() => setIsLoggedIn(true)} />;
+  }
+
+  const currentData = tripData[activeTab];
+
+  return (
+    <div className="max-w-4xl mx-auto bg-slate-50 min-h-screen font-sans text-slate-800 pb-10">
+      <AIChatGuide currentTripData={currentData} />
+      <header className="bg-slate-900 text-white p-6 rounded-b-3xl shadow-lg relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500 rounded-full mix-blend-multiply filter blur-3xl opacity-10"></div>
+        <div className="flex justify-between items-center mb-4 relative z-10">
+          <div>
+            <h1 className="text-2xl font-bold flex items-center gap-2">
+              <Navigation className="text-cyan-400" /> 南投戰略指揮中心
+            </h1>
+            <p className="text-slate-400 text-sm mt-1 flex items-center gap-1">
+              <Sparkles size={12} className="text-yellow-400" /> 
+              Powered by Gemini AI (2/11-2/13)
+            </p>
+          </div>
+          <button onClick={() => setIsLoggedIn(false)} className="bg-white/10 hover:bg-white/20 p-2 rounded-full transition-colors">
+            <Moon size={20} className="text-slate-400" />
+          </button>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 relative z-10">
+          <StatCard title="總預估里程" value="180 km" subtext="南投跨區之旅" color="blue" />
+          <StatCard title="美食熱量" value="High" subtext="在地名店巡禮" color="orange" />
+          <StatCard title="平日優勢" value="High" subtext="人潮減少 40%" color="green" />
+          <StatCard title="行程風險" value="Low" subtext="預約狀況良好" color="green" />
+        </div>
+      </header>
+
+      <main className="p-4 sm:p-6 mt-2">
+        <div className="flex gap-2 mb-6 overflow-x-auto pb-2 no-scrollbar">
+          {['day1', 'day2', 'day3'].map((day) => (
+            <button
+              key={day}
+              onClick={() => setActiveTab(day)}
+              className={`px-6 py-3 rounded-xl font-bold transition-all whitespace-nowrap ${
+                activeTab === day 
+                  ? 'bg-blue-600 text-white shadow-md transform scale-105' 
+                  : 'bg-white text-gray-500 hover:bg-gray-100 border border-slate-100'
+              }`}
+            >
+              {tripData[day].title.split(':')[0]}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-xl font-bold text-gray-800 flex items-center gap-2">
+                <Calendar className="text-blue-500" /> {tripData[activeTab].title}
+              </h2>
+            </div>
+            <div className="space-y-0">
+              {currentData.events.map((event, index) => (
+                <TimelineItem key={event.id} event={event} isLast={index === currentData.events.length - 1} />
+              ))}
+            </div>
+          </div>
+          <div className="space-y-6">
+            <WeatherForecastWidget activeTab={activeTab} setActiveTab={setActiveTab} />
+            <div className="bg-white p-6 rounded-2xl shadow-sm border border-blue-50">
+               <h3 className="text-lg font-bold mb-4 flex items-center gap-2 text-blue-600">
+                <Car size={20} /> 即時路況
+               </h3>
+               <div className="space-y-3">
+                 <div className="flex justify-between items-center border-b border-slate-100 pb-2">
+                   <span className="text-slate-500 text-sm font-medium">預估延遲</span>
+                   <span className="font-mono font-bold text-blue-600">{currentData.traffic.delayEst}</span>
+                 </div>
+                 <div className="bg-slate-50 p-3 rounded-xl">
+                   <p className="text-xs text-slate-600 leading-relaxed italic">"{currentData.traffic.summary}"</p>
+                 </div>
+                 <div className="flex flex-wrap gap-2 mt-2">
+                   {currentData.traffic.hotspots.map((spot, i) => (
+                     <span key={i} className="text-[10px] bg-red-50 text-red-500 font-bold px-2 py-1 rounded border border-red-100">{spot}</span>
+                   ))}
+                 </div>
+               </div>
+            </div>
+            <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+              <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <BarChart3 size={20} className="text-purple-500" /> 數據分析
+              </h3>
+              <div className="space-y-4">
+                <div>
+                  <div className="flex justify-between text-xs font-bold mb-1 uppercase tracking-tighter">
+                    <span className="text-gray-500">疲勞指數</span>
+                    <span className={currentData.fatigue > 70 ? 'text-red-500' : 'text-green-500'}>{currentData.fatigue}%</span>
+                  </div>
+                  <div className="w-full bg-slate-100 rounded-full h-1.5">
+                    <div className="bg-purple-500 h-1.5 rounded-full transition-all duration-1000" style={{ width: `${currentData.fatigue}%` }}></div>
+                  </div>
+                </div>
+                <div className="pt-4 border-t border-gray-100">
+                   <p className="text-xs text-gray-500 italic leading-relaxed">
+                     {activeTab === 'day1' && "本日路程最長。平日路況較好，但糯米橋到民宿的山路夜間駕駛仍需小心。"}
+                     {activeTab === 'day2' && "平日的日月潭非常清幽，蔣公碼頭有機會獨享美景。"}
+                     {activeTab === 'day3' && "週五下午國道車流會增加，建議維持 16:00 前準時撤退。"}
+                   </p>
+                </div>
+              </div>
+            </div>
+            <div className="bg-orange-50 p-4 rounded-xl border border-orange-100">
+               <h4 className="text-orange-800 font-bold text-sm mb-2 flex items-center gap-2">
+                 <AlertTriangle size={16} /> 關鍵提醒
+               </h4>
+               <ul className="list-disc list-inside text-xs text-orange-700 space-y-1 font-medium">
+                 {activeTab === 'day1' && <li>麗鳳鹽酥雞：平日下午 13:00 開放電話預約</li>}
+                 {activeTab === 'day2' && <li>自行車：環湖風大，注意保暖</li>}
+                 {activeTab === 'day3' && <li>菊肉圓：建議 12:00 前抵達避免售罄</li>}
+               </ul>
+             </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
